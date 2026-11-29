@@ -2,6 +2,8 @@ package ma.urbaneye.incident.common;
 
 import ma.urbaneye.incident.incident.IncidentNotFoundException;
 import ma.urbaneye.incident.incident.InvalidStatusTransitionException;
+import ma.urbaneye.incident.municipalservice.MunicipalService;
+import ma.urbaneye.incident.municipalservice.MunicipalServiceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,6 +29,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidStatusTransitionException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> invalidTransition(InvalidStatusTransitionException e){
+        return Map.of("error", e.getMessage());
+    }
+    @ExceptionHandler(MunicipalServiceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Map<String, String> serviceNotFound(MunicipalServiceNotFoundException e){
         return Map.of("error", e.getMessage());
     }
 }

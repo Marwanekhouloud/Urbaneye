@@ -9,5 +9,5 @@ public enum IncidentStatus {
           case IN_PROGRESS -> next == RESOLVED;
           case RESOLVED -> false;
       };
-    };
+    }
 }
