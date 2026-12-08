@@ -1,0 +1,6 @@
+.idea/
+Secrets/
+secrets/
+**/private.pem
+.env
+.env.local

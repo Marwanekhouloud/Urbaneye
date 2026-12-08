@@ -1,0 +1,25 @@
+package ma.urbaneye.identity.audit;
+
+public enum AuditAction {
+
+    USER_REGISTERED,
+    USER_CREATED,
+    USER_ENABLED,
+    USER_DISABLED,
+    PROFILE_UPDATED,
+    ROLE_CHANGED,
+    PASSWORD_CHANGED,
+
+    LOGIN_SUCCESS,
+    LOGIN_FAILED,
+    LOGOUT,
+
+    TOKEN_REFRESHED,
+    TOKEN_REVOKED,
+    TOKEN_REUSE_DETECTED,
+
+    CITY_CREATED,
+    CITY_UPDATED,
+    CITY_ENABLED,
+    CITY_DISABLED
+}
