@@ -1,75 +1,88 @@
 package ma.urbaneye.incident.incident;
 
-import ma.urbaneye.incident.municipalservice.MunicipalService;
 import ma.urbaneye.incident.municipalservice.MunicipalServiceNotFoundException;
 import ma.urbaneye.incident.municipalservice.MunicipalServiceRepository;
+import ma.urbaneye.incident.security.IncidentActor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 public class IncidentService {
     private final IncidentRepository repository;
     private final StatusHistoryRepository historyRepository;
     private final MunicipalServiceRepository municipalServiceRepository;
-    public IncidentService(IncidentRepository repository, StatusHistoryRepository historyRepository, MunicipalServiceRepository municipalServiceRepository){
+
+    public IncidentService(IncidentRepository repository, StatusHistoryRepository historyRepository,
+                           MunicipalServiceRepository municipalServiceRepository) {
         this.repository = repository;
         this.historyRepository = historyRepository;
         this.municipalServiceRepository = municipalServiceRepository;
     }
+
     @Transactional
-    public Incident create(CreateIncidentRequest r, long authorId){
-        Incident saved = repository.save(new Incident(
-                r.title(),r.description(),r.latitude(),r.longitude(),r.address(),authorId
+    @PreAuthorize("hasRole('CITIZEN')")
+    public Incident create(CreateIncidentRequest request, IncidentActor actor) {
+        Incident incident = repository.save(new Incident(
+                request.title(), request.description(), request.latitude(), request.longitude(),
+                request.address(), actor.userId(), actor.cityId()
         ));
-        historyRepository.save(new StatusHistory(saved, null, IncidentStatus.REPORTED, authorId));
-                return saved;
+        historyRepository.save(new StatusHistory(incident, null, IncidentStatus.REPORTED, actor.userId()));
+        return incident;
+    }
 
-    }
-    @Transactional(readOnly = true)
-    public Page<Incident> search(IncidentStatus status, Pageable pageable){
-        if(status == null){
-            return repository.findAll(pageable);
+    public Page<Incident> search(IncidentStatus status, Pageable pageable, IncidentActor actor) {
+        Specification<Incident> filter = visibleTo(actor);
+        if (status != null) {
+            filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status));
         }
-        return repository.findByStatus(status, pageable);
+        return repository.findAll(filter, pageable);
     }
-    @Transactional(readOnly = true)
-    public Incident findById(Long id){
-        return repository.findById(id).orElseThrow(()-> new IncidentNotFoundException(id));
-}
+
     @Transactional
-    public Incident changeStatus(Long id, IncidentStatus newStatus, Long userId){
-        Incident incident = findById(id);
+    @PreAuthorize("hasAnyRole('AGENT', 'CITY_ADMIN', 'SUPER_ADMIN')")
+    public Incident changeStatus(Long id, IncidentStatus newStatus, IncidentActor actor) {
+        Incident incident = findVisible(id, actor);
         IncidentStatus old = incident.getStatus();
-        if(!old.canMoveTo(newStatus)){
-            throw new InvalidStatusTransitionException(old, newStatus);
-        }
         incident.changeStatus(newStatus);
-        historyRepository.save(new StatusHistory(incident, old, newStatus, userId));
+        historyRepository.save(new StatusHistory(incident, old, newStatus, actor.userId()));
         return incident;
     }
 
     @Transactional
-    public Incident assign(Long id, Long municipalServiceId, Long userId){
-        Incident incident = findById(id);
-        MunicipalService service = municipalServiceRepository.findById(municipalServiceId)
-                .orElseThrow(()->new MunicipalServiceNotFoundException(municipalServiceId));
+    @PreAuthorize("hasAnyRole('CITY_ADMIN', 'SUPER_ADMIN')")
+    public Incident assign(Long id, Long municipalServiceId, IncidentActor actor) {
+        Incident incident = findVisible(id, actor);
+        var service = municipalServiceRepository.findById(municipalServiceId)
+                .orElseThrow(() -> new MunicipalServiceNotFoundException(municipalServiceId));
         IncidentStatus old = incident.getStatus();
-        if(!old.canMoveTo(IncidentStatus.ASSIGNED)){
-            throw new InvalidStatusTransitionException(old, IncidentStatus.ASSIGNED);
-        }
         incident.assignedTo(service);
-        historyRepository.save(
-                new StatusHistory(incident, old, IncidentStatus.ASSIGNED, userId)
-        );
+        historyRepository.save(new StatusHistory(incident, old, IncidentStatus.ASSIGNED, actor.userId()));
         return incident;
     }
 
-    public List<StatusHistory> findHistory(Long incidentId){
-        findById(incidentId);
-        return historyRepository.findByIncidentIdOrderByChangedAtDesc(incidentId);
+    public List<StatusHistory> findHistory(Long id, IncidentActor actor) {
+        findVisible(id, actor);
+        return historyRepository.findByIncidentIdOrderByChangedAtDesc(id);
     }
 
+    private Incident findVisible(Long id, IncidentActor actor) {
+        return repository.findOne(visibleTo(actor).and((root, query, cb) -> cb.equal(root.get("id"), id)))
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+    }
+
+    private Specification<Incident> visibleTo(IncidentActor actor) {
+        return switch (actor.role()) {
+            case CITIZEN -> (root, query, cb) -> cb.and(
+                    cb.isTrue(root.get("authorVerified")), cb.equal(root.get("authorId"), actor.userId()));
+            case AGENT, CITY_ADMIN -> (root, query, cb) -> cb.equal(root.get("cityId"), actor.cityId());
+            case SUPER_ADMIN -> Specification.unrestricted();
+        };
+    }
 }

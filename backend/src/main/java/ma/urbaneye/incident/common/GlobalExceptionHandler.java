@@ -2,7 +2,7 @@ package ma.urbaneye.incident.common;
 
 import ma.urbaneye.incident.incident.IncidentNotFoundException;
 import ma.urbaneye.incident.incident.InvalidStatusTransitionException;
-import ma.urbaneye.incident.municipalservice.MunicipalService;
+import org.springframework.dao.OptimisticLockingFailureException;
 import ma.urbaneye.incident.municipalservice.MunicipalServiceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -14,6 +14,12 @@ import java.util.HashMap;
 import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> concurrentUpdate() {
+        return Map.of("error", "Cet incident a été modifié. Rechargez-le avant de réessayer.");
+    }
+
     @ExceptionHandler(IncidentNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, String> notFound(IncidentNotFoundException e){

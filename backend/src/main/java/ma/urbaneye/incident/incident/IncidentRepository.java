@@ -1,9 +1,7 @@
 package ma.urbaneye.incident.incident;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface IncidentRepository extends JpaRepository<Incident, Long> {
-    Page<Incident> findByStatus(IncidentStatus status, Pageable pageable);
+public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSpecificationExecutor<Incident> {
 }
