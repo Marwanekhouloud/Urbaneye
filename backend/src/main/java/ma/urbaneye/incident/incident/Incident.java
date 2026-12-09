@@ -60,4 +60,8 @@ public class Incident {
     public void changeStatus(IncidentStatus newStatus){
         this.status = newStatus;
     }
+    public void assignedTo(MunicipalService service){
+        this.municipalService = service;
+        this.status = IncidentStatus.ASSIGNED;
+    }
 }
