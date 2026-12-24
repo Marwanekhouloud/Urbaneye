@@ -6,9 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -28,7 +30,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.rabbitmq.listener.simple.auto-startup=false")
 @AutoConfigureMockMvc
 @Transactional
 class IncidentServiceApplicationTests {
@@ -42,6 +44,9 @@ class IncidentServiceApplicationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entityManager;
+
+    // Ne jamais publier les événements en attente du développeur pendant les tests.
+    @MockitoBean TaskScheduler taskScheduler;
 
     @TestBean
     RSAPublicKey publicKey;
@@ -81,6 +86,8 @@ class IncidentServiceApplicationTests {
                 VALUES ('Avant JWT', 'Ancien signalement', 33, -7, 10001)
                 """);
         assertEquals(10001L, jdbc.queryForObject("SELECT author_id FROM incident WHERE id=?", Long.class, id));
+        assertEquals("Dalle cassée", jdbc.queryForObject(
+                "SELECT description FROM incident_outbox WHERE incident_id=?", String.class, id));
         mvc.perform(get(INCIDENTS).header(AUTHORIZATION, CITIZEN).param("status", "REPORTED"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(id));

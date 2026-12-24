@@ -3,6 +3,7 @@ package ma.urbaneye.incident.incident;
 import ma.urbaneye.incident.municipalservice.MunicipalServiceNotFoundException;
 import ma.urbaneye.incident.municipalservice.MunicipalServiceRepository;
 import ma.urbaneye.incident.security.IncidentActor;
+import ma.urbaneye.incident.messaging.IncidentOutbox;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -18,12 +19,14 @@ public class IncidentService {
     private final IncidentRepository repository;
     private final StatusHistoryRepository historyRepository;
     private final MunicipalServiceRepository municipalServiceRepository;
+    private final IncidentOutbox outbox;
 
     public IncidentService(IncidentRepository repository, StatusHistoryRepository historyRepository,
-                           MunicipalServiceRepository municipalServiceRepository) {
+                           MunicipalServiceRepository municipalServiceRepository, IncidentOutbox outbox) {
         this.repository = repository;
         this.historyRepository = historyRepository;
         this.municipalServiceRepository = municipalServiceRepository;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -34,6 +37,7 @@ public class IncidentService {
                 request.address(), actor.userId(), actor.cityId()
         ));
         historyRepository.save(new StatusHistory(incident, null, IncidentStatus.REPORTED, actor.userId()));
+        outbox.enqueue(incident);
         return incident;
     }
 

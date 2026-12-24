@@ -1,0 +1,3 @@
+{"eventId":"b8425ead-32e4-42e8-b589-2e45cb783eab","eventVersion":1,"incidentId":7,
+"analysisId":"incident.created:7","category":"ROAD_DAMAGE","severity":4,"recommendedServiceName":"Voirie",
+"summary":"Chaussée dégradée","analysisStatus":"DONE","analyzedAt":"2026-12-20T15:30:00Z","analyzerType":"MOCK"}

@@ -1,6 +1,7 @@
 package ma.urbaneye.incident.incident;
 
 import jakarta.persistence.*;
+import ma.urbaneye.incident.event.AnalysisResultEvent;
 import ma.urbaneye.incident.municipalservice.MunicipalService;
 
 import java.time.Instant;
@@ -30,6 +31,15 @@ public class Incident {
     private AnalysisStatus analysisStatus = AnalysisStatus.PENDING;
     private String category;
     private Short severity;
+    @Column(length = 100)
+    private String analysisId;
+    @Column(length = 500)
+    private String analysisSummary;
+    @Column(length = 100)
+    private String recommendedServiceName;
+    private Instant analyzedAt;
+    @Column(length = 40)
+    private String analyzerType;
     @Column(name = "author_id", nullable = false)
     private Long authorId;
     @Column(name = "author_verified", nullable = false)
@@ -63,6 +73,32 @@ public class Incident {
     public AnalysisStatus getAnalysisStatus() { return analysisStatus; }
     public String getCategory() { return category; }
     public Short getSeverity() { return severity; }
+    public String getAnalysisId() { return analysisId; }
+    public String getAnalysisSummary() { return analysisSummary; }
+    public String getRecommendedServiceName() { return recommendedServiceName; }
+    public Instant getAnalyzedAt() { return analyzedAt; }
+    public String getAnalyzerType() { return analyzerType; }
+
+    void applyAnalysis(AnalysisResultEvent result, String verifiedService) {
+        if (analysisStatus != AnalysisStatus.PENDING || !result.incidentId().equals(id)) {
+            throw new IllegalStateException("Unexpected analysis");
+        }
+        analysisId = result.analysisId();
+        analysisSummary = result.summary();
+        analyzedAt = result.analyzedAt();
+        analyzerType = result.analyzerType();
+        analysisStatus = result.analysisStatus();
+        if (analysisStatus == AnalysisStatus.FAILED) {
+            return;
+        }
+        category = result.category() == null ? null : result.category().name();
+        severity = result.severity();
+        recommendedServiceName = verifiedService;
+        if (verifiedService == null && result.recommendedServiceName() != null) {
+            analysisStatus = AnalysisStatus.NEEDS_REVIEW;
+        }
+    }
+
     public Long getAuthorId() { return authorId; }
     public Long getCityId() { return cityId; }
     public MunicipalService getMunicipalService() { return municipalService; }
